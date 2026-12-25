@@ -15,6 +15,8 @@ import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+os.environ.setdefault("SCAMURAI_ENVIRONMENT", "development")
+os.environ.setdefault("SCAMURAI_DEV_AUTH_ENABLED", "true")
 os.environ.setdefault("SCAMURAI_DATABASE_URL",
                       f"sqlite:///{pathlib.Path(tempfile.mkdtemp()) / 'eval.db'}".replace("///", "///", 1))
 os.environ.setdefault("SCAMURAI_STORAGE_DIR", str(pathlib.Path(tempfile.mkdtemp()) / "store"))
@@ -54,9 +56,12 @@ def main() -> None:
     with engine.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
     upgrade_db()
+    if not os.environ.get("SCAMURAI_DEV_OWNER_TOKEN"):
+        import secrets
+        os.environ["SCAMURAI_DEV_OWNER_TOKEN"] = secrets.token_urlsafe(24)
     seed_users()
     client = TestClient(create_app())
-    headers = {"Authorization": "Bearer dev-token-owner"}
+    headers = {"Authorization": f"Bearer {os.environ['SCAMURAI_DEV_OWNER_TOKEN']}"}
     case_id = client.post("/api/v1/cases", headers=headers,
                           json={"title": "evaluation", "languages": ["en", "hi"]}).json()["id"]
 

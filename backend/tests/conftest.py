@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -11,9 +12,20 @@ from pathlib import Path
 import pytest
 
 _TMP = Path(tempfile.mkdtemp(prefix="scamurai-test-"))
+os.environ["SCAMURAI_ENVIRONMENT"] = "development"
 os.environ["SCAMURAI_DATABASE_URL"] = f"sqlite:///{_TMP / 'test.db'}"
 os.environ["SCAMURAI_STORAGE_DIR"] = str(_TMP / "storage")
 os.environ["SCAMURAI_DEV_AUTH_ENABLED"] = "true"
+TOKENS = {
+    "owner": secrets.token_urlsafe(24),
+    "analyst": secrets.token_urlsafe(24),
+    "reviewer": secrets.token_urlsafe(24),
+    "viewer": secrets.token_urlsafe(24),
+}
+os.environ["SCAMURAI_DEV_OWNER_TOKEN"] = TOKENS["owner"]
+os.environ["SCAMURAI_DEV_ANALYST_TOKEN"] = TOKENS["analyst"]
+os.environ["SCAMURAI_DEV_REVIEWER_TOKEN"] = TOKENS["reviewer"]
+os.environ["SCAMURAI_DEV_VIEWER_TOKEN"] = TOKENS["viewer"]
 os.environ["SCAMURAI_OCR_PROVIDER"] = ""
 os.environ["SCAMURAI_REVERSE_SEARCH_PROVIDER"] = ""
 os.environ["SCAMURAI_LLM_PROVIDER"] = ""
@@ -64,14 +76,6 @@ def client():
     app = create_app()
     with TestClient(app) as test_client:
         yield test_client
-
-
-TOKENS = {
-    "owner": "dev-token-owner",
-    "analyst": "dev-token-analyst",
-    "reviewer": "dev-token-reviewer",
-    "viewer": "dev-token-viewer",
-}
 
 
 @pytest.fixture()

@@ -21,7 +21,7 @@ def test_auth_and_cross_case_isolation(client, auth, make_case):
     client.post("/api/v1/cases", headers=auth("owner"), json={
         "title": "ignored", "member_emails": []})
     r = client.get(f"/api/v1/cases/{case_b}/graph",
-                   headers={"Authorization": "Bearer dev-token-viewer"})
+                   headers=auth("viewer"))
     assert r.status_code == 404  # viewer not a member of B either
     r = client.get(f"/api/v1/cases/{case_a}/graph", headers=auth("owner"))
     assert r.status_code == 200

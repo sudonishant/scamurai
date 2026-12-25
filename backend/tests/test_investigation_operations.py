@@ -45,9 +45,17 @@ def _upload_bundle(client, auth, case_id, bundle, expected=201):
     return response
 
 
-def test_production_auth_configuration_is_fail_closed():
+def test_production_auth_configuration_is_fail_closed(monkeypatch):
+    # Defaults themselves must fail closed (production + dev_auth_enabled=False -> requires OIDC)
+    for key in ("SCAMURAI_ENVIRONMENT", "SCAMURAI_DEV_AUTH_ENABLED",
+                "SCAMURAI_OIDC_ISSUER", "SCAMURAI_OIDC_AUDIENCE", "SCAMURAI_OIDC_JWKS_URL"):
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ValueError, match="OIDC_ISSUER"):
+        Settings(_env_file=None)
     with pytest.raises(ValueError, match="Development tokens"):
         Settings(environment="production", dev_auth_enabled=True)
+    with pytest.raises(ValueError, match="non-loopback"):
+        Settings(environment="development", dev_auth_enabled=True, bind_host="0.0.0.0")
     with pytest.raises(ValueError, match="OIDC_ISSUER"):
         Settings(environment="production", dev_auth_enabled=False)
     valid = Settings(environment="production", dev_auth_enabled=False,

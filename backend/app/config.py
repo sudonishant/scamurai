@@ -30,7 +30,7 @@ def _default_storage_dir() -> str:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SCAMURAI_", env_file=".env", extra="ignore")
 
-    environment: str = "development"
+    environment: str = "production"
     database_url: str = Field(default_factory=_default_database_url)
     # When set, the worker switches from in-process runner to Celery broker config.
     redis_url: str | None = None
@@ -43,9 +43,12 @@ class Settings(BaseSettings):
     s3_force_path_style: bool = True
     storage_dir: str = Field(default_factory=_default_storage_dir)
 
-    # Local development tokens are convenient only outside production. When
-    # disabled, a fully configured OIDC issuer/JWKS/audience is mandatory.
-    dev_auth_enabled: bool = True
+    # Local development tokens are disabled by default and allowed only outside
+    # production on loopback binds. When disabled, a fully configured OIDC
+    # issuer/JWKS/audience is mandatory.
+    dev_auth_enabled: bool = False
+    bind_host: str = "127.0.0.1"
+    allow_nonlocal_dev_auth: bool = False
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
@@ -107,6 +110,13 @@ class Settings(BaseSettings):
         production = self.environment.strip().lower() in {"production", "prod"}
         if production and self.dev_auth_enabled:
             raise ValueError("Development tokens cannot be enabled in production")
+        if self.dev_auth_enabled:
+            host = self.bind_host.strip().lower()
+            if host not in {"127.0.0.1", "localhost", "::1"} and not self.allow_nonlocal_dev_auth:
+                raise ValueError(
+                    "Development tokens cannot be enabled on a non-loopback bind_host "
+                    "without SCAMURAI_ALLOW_NONLOCAL_DEV_AUTH=true"
+                )
         if not self.dev_auth_enabled and not all(
                 (self.oidc_issuer, self.oidc_audience, self.oidc_jwks_url)):
             raise ValueError(

@@ -13,7 +13,10 @@ import time
 import httpx
 
 BASE = os.environ.get("SCAMURAI_SMOKE_URL", "http://127.0.0.1:8000")
-HEADERS = {"Authorization": "Bearer dev-token-owner"}
+_OWNER_TOKEN = os.environ.get("SCAMURAI_DEV_OWNER_TOKEN", "")
+if not _OWNER_TOKEN:
+    raise SystemExit("SCAMURAI_DEV_OWNER_TOKEN must be set for the smoke test")
+HEADERS = {"Authorization": f"Bearer {_OWNER_TOKEN}"}
 
 
 def main() -> None:

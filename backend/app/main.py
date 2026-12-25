@@ -6,6 +6,8 @@ Interactive API docs: /docs  (OpenAPI contract at /openapi.json)
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 import uuid
 
 from fastapi import FastAPI, Request
@@ -44,10 +46,10 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("scamurai")
 
 SEED_USERS = [
-    ("owner@scamurai.local", "Case Owner", "dev-token-owner"),
-    ("analyst@scamurai.local", "Analyst", "dev-token-analyst"),
-    ("reviewer@scamurai.local", "Reviewer", "dev-token-reviewer"),
-    ("viewer@scamurai.local", "Read-only Viewer", "dev-token-viewer"),
+    ("owner@scamurai.local", "Case Owner", "SCAMURAI_DEV_OWNER_TOKEN"),
+    ("analyst@scamurai.local", "Analyst", "SCAMURAI_DEV_ANALYST_TOKEN"),
+    ("reviewer@scamurai.local", "Reviewer", "SCAMURAI_DEV_REVIEWER_TOKEN"),
+    ("viewer@scamurai.local", "Read-only Viewer", "SCAMURAI_DEV_VIEWER_TOKEN"),
 ]
 
 
@@ -55,8 +57,9 @@ def seed_users() -> None:
     if not settings.dev_auth_enabled:
         return
     with SessionLocal() as db:
-        for email, name, token in SEED_USERS:
+        for email, name, env_var in SEED_USERS:
             if not db.scalar(select(User).where(User.email == email)):
+                token = os.environ.get(env_var, "").strip() or secrets.token_urlsafe(32)
                 db.add(User(email=email, name=name, dev_token=token))
         db.commit()
 
@@ -112,12 +115,9 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     @app.get("/api/v1/health")
     def health():
+        if production:
+            return {"status": "ok", "version": __version__}
         return {"status": "ok", "version": __version__,
-                "authentication": {
-                    "development_tokens": settings.dev_auth_enabled,
-                    "oidc_configured": bool(all((settings.oidc_issuer, settings.oidc_audience,
-                                                 settings.oidc_jwks_url))),
-                },
                 "job_runner": "celery" if settings.redis_url else "in-process",
                 "storage_backend": "s3" if settings.storage_backend == "s3" or settings.s3_endpoint else "local",
                 "providers": {"ocr": settings.ocr_provider, "reverse_search": settings.reverse_search_provider,
