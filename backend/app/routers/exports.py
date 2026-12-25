@@ -20,7 +20,10 @@ from ..services.audit import record
 router = APIRouter(prefix="/api/v1/cases/{case_id}", tags=["exports"])
 
 MEDIA_TYPES = {"pdf": "application/pdf", "json": "application/json",
-               "csv": "text/csv", "html": "text/html"}
+               "csv": "text/csv", "html": "text/html",
+               "maltego": "text/csv", "lea_dossier": "application/pdf"}
+FILE_EXTS = {"pdf": "pdf", "json": "json", "csv": "csv", "html": "html",
+             "maltego": "csv", "lea_dossier": "pdf"}
 
 
 def _is_expired(export: Export) -> bool:
@@ -72,9 +75,11 @@ def download(export_id: str, ctx=Depends(require_case()), db: Session = Depends(
     if _is_expired(export):
         raise HTTPException(status.HTTP_410_GONE, "Download link expired; generate a new export")
     blob = storage.get_object(export.artifact_key)
+    media_type = MEDIA_TYPES.get(export.fmt, "application/octet-stream")
+    ext = FILE_EXTS.get(export.fmt, export.fmt)
     return Response(
-        blob, media_type=MEDIA_TYPES[export.fmt],
-        headers={"Content-Disposition": f'attachment; filename="scamurai-{export_id[:8]}.{export.fmt}"'})
+        blob, media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="scamurai-{export_id[:8]}.{ext}"'})
 
 
 @router.get("/media/{media_id}/raw")

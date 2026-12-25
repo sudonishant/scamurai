@@ -115,7 +115,10 @@ async def stream_events(ctx=Depends(require_case()),
                     select(Job).where(Job.case_id == ctx.case.id)
                     .order_by(Job.created_at.desc()))
                 if latest_job is None:
+                    idle += 1
                     yield ": waiting for first job\n\n"
+                    if idle >= 120:
+                        break
                     await asyncio.sleep(0.5)
                     continue
                 events = read_events(session, latest_job.id, seq)

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://scamurai.neeshant.in/sitemap.xml

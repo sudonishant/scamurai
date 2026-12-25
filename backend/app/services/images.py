@@ -64,10 +64,13 @@ def extract_exif_gps(image: Image.Image) -> dict | None:
 
 
 def inspect_image(data: bytes, mime: str) -> ImageInfo:
-    image = Image.open(io.BytesIO(data))
-    image.load()
-    if image.width * image.height > settings.max_image_pixels:
-        raise ValueError("Image exceeds pixel safety limit")
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.width * image.height > settings.max_image_pixels:
+            raise ValueError("Image exceeds pixel safety limit")
+        image.load()
+    except Image.DecompressionBombError as exc:
+        raise ValueError("Image exceeds pixel safety limit") from exc
     return ImageInfo(
         width=image.width,
         height=image.height,
